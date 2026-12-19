@@ -1,13 +1,18 @@
 name: CD
+# Automatic deploy is disabled until the Stage 3 cutover (HUID-5).
+# This repo hosts the FastAPI rewrite; deploying it now would replace the
+# live Rails app on world-heritage-app. To re-enable, restore the trigger:
+#   on:
+#     pull_request:
+#       branches:
+#         - main
+#       types: [closed]
+# and set the FLY_API_TOKEN secret in this repo.
 on:
-  pull_request:
-    branches: 
-      - main
-    types: [closed]
+  workflow_dispatch:
 
 jobs:
   deploy:
-    if: ${{ github.event.pull_request.merged }}
     name: Deploy app
     runs-on: ubuntu-latest
     concurrency: deploy-group    # optional: ensure only one action runs at a time
