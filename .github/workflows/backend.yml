@@ -1,0 +1,35 @@
+# FastAPI backend (backend/) tests. Runs alongside the Rails CI until Stage 3
+# folds everything into ci.yml.
+name: Backend (FastAPI)
+
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", "spec/fixtures/files/**", ".github/workflows/backend.yml"]
+  pull_request:
+    paths: ["backend/**", "spec/fixtures/files/**", ".github/workflows/backend.yml"]
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      DATABASE_URL: postgresql+asyncpg://postgres:postgres@localhost:5432/world_heritage_fastapi_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run pytest -q
