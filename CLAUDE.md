@@ -4,7 +4,9 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-World Heritage information sharing website built with Rails 7.1.3 backend + Vue 3 frontend (Vite bundler). Features interactive maps, UNESCO heritage data, multilingual support (en/zh-TW/fr), and a rate-limited public REST API.
+World Heritage information sharing website: Python **FastAPI** backend (`backend/`) + Vue 3 frontend (Vite bundler). Features interactive maps, UNESCO heritage data, multilingual support (en/zh-TW/fr), and a rate-limited public REST API.
+
+The backend is being moved from Rails to FastAPI (HUID-2). FastAPI now serves the API **and** the pages. The Rails code (`app/controllers`, `app/models`, `app/views`, `config/`, `Gemfile*`, `spec/`) is still in the repo for comparison only and is deleted in Stage 3 (HUID-5). Production still runs the Rails version until then.
 
 - Live site: https://world-heritage-app.fly.dev/
 - Public API: https://world-heritage-app.fly.dev/public/api/v1/heritages
@@ -12,98 +14,98 @@ World Heritage information sharing website built with Rails 7.1.3 backend + Vue 
 
 ## Tech Stack
 
-- **Ruby**: 3.2.11, **Rails**: 7.1.3
-- **Frontend**: Vue 3.3.4, Vite 5, Pinia, Element Plus, Leaflet maps
-- **Database**: PostgreSQL
-- **Package manager**: Yarn (frontend), Bundler (backend)
-- **Testing**: RSpec (backend), Vitest (frontend)
+- **Backend**: Python 3.12, FastAPI, SQLAlchemy 2 (async, asyncpg), Alembic, Jinja2, uv
+- **Frontend**: Vue 3.3.4, Vite 5, Pinia, Element Plus, Leaflet maps, Bootstrap 5
+- **Database**: PostgreSQL (existing `world_heritages` table, shared with the Rails version)
+- **Package manager**: Yarn (frontend), uv (backend)
+- **Testing**: pytest (backend), Vitest (frontend)
 
 ## Development Commands
 
 ### Start Local Dev Server
 
 ```bash
-foreman start -f Procfile.dev   # Starts both Vite dev server and Rails
+uvx honcho start -f Procfile.dev   # Vite dev server (:3036) + FastAPI (:8000); open http://localhost:8000
 # Or separately:
-bin/vite dev                    # Frontend only
-bin/rails s                     # Backend only
+yarn dev                                                                       # Vite dev server
+cd backend && VITE_DEV_SERVER_URL=http://localhost:3036 uv run uvicorn app.main:app --reload   # FastAPI
 ```
+
+Without `VITE_DEV_SERVER_URL`, FastAPI serves the built assets from `public/vite` (run `yarn build` first).
 
 ### Install Dependencies
 
 ```bash
-bundle install
 yarn install
+cd backend && uv sync
 ```
 
 ### Database
 
 ```bash
-rails db:migrate
-bundle exec rake import_word_heritages:v2_run   # Import UNESCO heritage data
+cd backend
+uv run alembic upgrade head                                          # new, empty database
+uv run alembic stamp head                                            # database created by Rails
+uv run python -m app.cli import-heritages ../world_heritages_list_v2.csv   # Import UNESCO heritage data
 ```
 
 ### Running Tests
 
 ```bash
-# Backend (RSpec)
-bundle exec rspec                              # All specs
-bundle exec rspec spec/requests/api/v1/       # Single directory
-bundle exec rspec spec/path/to/file_spec.rb   # Single file
+# Backend (pytest, needs local Postgres)
+cd backend && uv run pytest
+uv run pytest tests/test_pages.py   # Single file
 
 # Frontend (Vitest)
-npm run test          # Run all frontend tests
-npm run coverage      # With coverage report
+yarn test            # Run all frontend tests
+yarn coverage        # With coverage report
 ```
 
 ### Build
 
 ```bash
-yarn build            # Production Vite build
-yarn build:css        # Compile SCSS with autoprefixer
+yarn build           # Production Vite build -> public/vite (+ .vite/manifest.json)
 ```
 
 ## Architecture
 
-### API Routes
+### Backend (`backend/app/`)
 
-Two separate API namespaces exist in `config/routes.rb`:
+- `main.py` — app factory: session / rate-limit / gzip middleware, routers, Jinja2 templates, `public/` static files
+- `routers/internal.py` — `/api/v1/world_heritages` (used by the Vue app; cached per locale, ETag/304)
+- `routers/public.py` — `/public/api/v1/heritages` (pagination `page`/`per_page`, filters `category`, `date_inscribed`, `states_name_en`, `region_en`)
+- `routers/pages.py` + `templates/` — the `/` (also `/home/index`) and `/api_docs/index` pages: navbar + `<div id="app" data-railsData='{"locale_params": ...}'>`
+- `vite.py` — emits `<script>`/`<link>` tags from the Vite manifest, or for the Vite dev server
+- `services/` — HTTP-free query and statistics layer (shared with the planned MCP server)
+- `locale.py` — `?locale=` remembered in the session cookie, default `en`
+- Rate limiting: 1000 requests / 5 min per IP
 
-1. **Internal API** (`/api/v1/world_heritages`) — used by the frontend Vue app
-2. **Public API** (`/public/api/v1/heritages`) — external access with rate limiting (rack-attack: 1000 req/5 min per IP)
-
-Both support index/show. The public API supports pagination (`page`, `per_page`) and filtering (`category`, `date_inscribed`, `states_name_en`, `region_en`).
+The public API response format must stay backwards compatible (see `backend/README.md`).
 
 ### Frontend Structure
 
-Entry points are in `app/frontend/entrypoints/` — each maps to a Rails view. The main app (`home.js`) initializes Vue with Pinia, vue-i18n, and Element Plus.
+Entry points are in `app/frontend/entrypoints/` (`application.js` on every page: Bootstrap + SCSS; `home.js`; `api_docs.js`). `vite.config.ts` is a plain multi-entry build with `base: '/vite/'`.
 
 - **State**: `app/frontend/store/main.js` — holds heritages, countries, regions fetched from the internal API
-- **i18n**: Locale files at `app/frontend/locales/` (en, zh-TW, fr); locale selection passed via Rails controller as `gon`/layout variable
+- **i18n**: Locale files at `app/frontend/locales/` (en, zh-TW, fr); the page passes the locale in the `data-railsData` attribute
+- **Styles**: `app/frontend/stylesheets/application.scss` (Bootstrap), imported by `application.js`
 - **Maps**: Leaflet with `leaflet.markercluster` for clustering heritage sites
 
 ### Internationalization
 
-The app is bilingual Rails + Vue. Rails controllers handle locale via `ApplicationController` and pass it to views. Vue components use `vue-i18n`. The `WorldHeritage` model has separate columns for English/Chinese fields (e.g., `name_en`, `name_zh`, `region_en`, `region_zh`).
+FastAPI resolves the locale (`app/locale.py`) and passes it to the page; the navbar text is in `routers/pages.py`. Vue components use `vue-i18n`. The `WorldHeritage` model has separate columns per language (e.g., `name_en`, `name_fr`, `name_zh`); zh-TW maps to `_zh`.
 
 ### API Documentation
 
-Uses **Rswag** (Swagger/OpenAPI). Spec metadata lives in `spec/requests/` alongside regular request specs. Generated output: `swagger/v1/swagger.yaml`.
+FastAPI generates OpenAPI at `/docs`. The user-facing API document page is the Vue app at `/api_docs/index`.
 
 ## CI/CD
 
-GitHub Actions (`.github/workflows/ci.yml`) runs on push/PR:
-1. **Build job**: Installs Ruby + Node, caches dependencies
-2. **Test job**: Spins up PostgreSQL service, runs `rails db:prepare`, then `bundle exec rspec` + `npm run test`
-
-Requires `RAILS_MASTER_KEY` secret in GitHub.
-
-Deployment is via Fly.io using Docker (multi-stage build in `Dockerfile`).
+GitHub Actions: `.github/workflows/backend.yml` runs pytest (`uv sync --locked`) on changes under `backend/`; `ci.yml` still runs the Rails specs + Vitest coverage and is reworked in Stage 3. `cd.yml` is manual-only until the Stage 3 cutover. Deployment is via Fly.io using Docker.
 
 ## Environment Variables
 
-Required in `.env` for local development:
-- `RAILS_MASTER_KEY`
-- `PG_HOST`, `PG_USER`, `PG_PASSWORD`, `PG_PORT` (for test DB)
-- OpenAI API key (used in rake tasks for Chinese translations)
-- Google API key (geocoding/location services)
+- `DATABASE_URL` (`postgres://`, `postgresql://` or `postgresql+asyncpg://`)
+- `SESSION_SECRET` — signs the locale session cookie
+- `VITE_DEV_SERVER_URL` — development only, e.g. `http://localhost:3036`
+- `PUBLIC_DIR` — optional, defaults to `<repo>/public`

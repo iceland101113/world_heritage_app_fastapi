@@ -1,4 +1,4 @@
-"""API part of spec/requests/locale_spec.rb (the page parts move over in Stage 2)."""
+"""API part of spec/requests/locale_spec.rb (the page part is in test_pages.py)."""
 
 from tests.conftest import create_heritage
 

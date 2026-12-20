@@ -1,6 +1,9 @@
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
 class Settings(BaseSettings):
@@ -16,6 +19,12 @@ class Settings(BaseSettings):
     rate_limit_enabled: bool = True
     # Server-side cache of GET /api/v1/world_heritages (off only for benchmarks).
     index_cache_enabled: bool = True
+    # Static files served at / (favicon, robots.txt, ...) and the Vite build
+    # output in <public_dir>/vite (`yarn build`).
+    public_dir: Path = REPO_ROOT / "public"
+    # Set during development (e.g. http://localhost:3036) to load JS/CSS from
+    # the Vite dev server instead of the built manifest.
+    vite_dev_server_url: str | None = None
 
 
 def async_database_url(url: str) -> str:

@@ -12,23 +12,18 @@
     "happy-dom": "^6.0.4",
     "leaflet": "^1.9.4",
     "leaflet.markercluster": "^1.5.3",
-    "nodemon": "^3.0.1",
     "pinia": "^2.1.7",
     "postcss": "^8.4.28",
-    "postcss-cli": "^10.1.0",
     "sass": "^1.66.1",
     "vue": "3.3.4",
     "vue-i18n": "^9.9.0",
     "vue-multiselect": "^3.0.0-beta.2"
   },
   "scripts": {
-    "build:css:compile": "sass ./app/assets/stylesheets/application.bootstrap.scss:./app/assets/builds/application.css --no-source-map --load-path=node_modules",
-    "build:css:prefix": "postcss ./app/assets/builds/application.css --use=autoprefixer --output=./app/assets/builds/application.css",
-    "build:css": "yarn build:css:compile && yarn build:css:prefix",
-    "watch:css": "nodemon --watch ./app/assets/stylesheets/ --ext scss --exec \"yarn build:css\"",
+    "dev": "vite",
+    "build": "vite build",
     "test": "vitest --dom",
-    "coverage": "vitest run --coverage",
-    "build": "vite build --outDir public"
+    "coverage": "vitest run --coverage"
   },
   "browserslist": [
     "defaults"
@@ -37,7 +32,6 @@
     "@vitest/coverage-istanbul": "^1.1.0",
     "@vue/test-utils": "^2.4.3",
     "vite": "^5.4.19",
-    "vite-plugin-ruby": "^5.1.1",
     "vitest": "^1.1.0"
   },
   "packageManager": "yarn@1.22.19"
