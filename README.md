@@ -11,45 +11,50 @@
 * Set Up
 ``` bash
 # clone project
-git clone https://github.com/iceland101113/world_heritage_app.git
+git clone https://github.com/iceland101113/world_heritage_app_fastapi.git
 
-# Install dependencies
-bundle install
-yarn install or nvm install
+# Install dependencies (Node 20, Python 3.12 + uv)
+yarn install
+cd backend && uv sync
 
-# Create database schema
-rails db:migrate
+# Create database schema (use `uv run alembic stamp head` for a database created by Rails)
+uv run alembic upgrade head
 
 # Import Data
-bundle exec rake import_word_heritages:v2_run
+uv run python -m app.cli import-heritages ../world_heritages_list_v2.csv
 ```
 
 #### Run Project in Local Environment
-* Use Foreman
+* Use honcho (or foreman / overmind) with `Procfile.dev`
 ``` bash
-# Install Foreman
-gem install foreman
-
-# Run Project
-foreman start -f Procfile.dev
-
+uvx honcho start -f Procfile.dev
+# open http://localhost:8000
 ```
 
 * Run Command Separately
 ``` bash
-# Run Vite
-bin/vite dev
+# Run Vite dev server (:3036)
+yarn dev
 
-# Run Rails
-bin/rails s
+# Run FastAPI (:8000), loading JS/CSS from the Vite dev server
+cd backend && VITE_DEV_SERVER_URL=http://localhost:3036 uv run uvicorn app.main:app --reload
+```
+
+* Production-like (built assets)
+``` bash
+yarn build        # writes public/vite
+cd backend && uv run uvicorn app.main:app
+```
+
+#### Tests
+``` bash
+cd backend && uv run pytest
+yarn test
 ```
 
 #### Version
-* Ruby 3.0.2
-* Rails 7.0.5
+* Python 3.12 / FastAPI
 * Node 20.3.0
 * VueJS 3.3.4
 
----
-This project was generated with [rails](https://github.com/rails/rails)
-Documentation about Using Rails Instruction can be found [here](https://guides.rubyonrails.org/).
+Backend details: [backend/README.md](backend/README.md). The Rails code still in this repo is kept only for comparison until the Stage 3 cutover.

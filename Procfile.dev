@@ -1,2 +1,2 @@
-vite: bin/vite dev
-web: bin/rails s
+vite: yarn dev
+web: cd backend && VITE_DEV_SERVER_URL=http://localhost:3036 uv run uvicorn app.main:app --reload --port 8000
