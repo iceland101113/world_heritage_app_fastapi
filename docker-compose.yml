@@ -1,4 +1,3 @@
-version: "3.8"
 services:
   web:
     build:
@@ -7,11 +6,10 @@ services:
         UID: ${UID:-1000}
         GID: ${GID:-${UID:-1000}}
     ports:
-      - "3000:3000"
+      - "8080:8080"
     environment:
-      - RAILS_MASTER_KEY=$RAILS_MASTER_KEY
-      # - DATABASE_URL=postgres://chenghueiyi@host.docker.internal:5432/world_heritage_development
-      - DATABASE_URL=postgres://root:password@postgres-db/
+      - DATABASE_URL=postgres://root:password@postgres-db/world_heritage
+      - SESSION_SECRET=${SESSION_SECRET:-docker-dev-session-secret}
     depends_on:
       postgres-db:
         condition: service_healthy
@@ -21,6 +19,7 @@ services:
     environment:
       POSTGRES_USER: root
       POSTGRES_PASSWORD: password
+      POSTGRES_DB: world_heritage
     volumes:
       - ./tmp/db:/var/lib/postgresql/data
     ports:
