@@ -109,3 +109,13 @@ GitHub Actions: `.github/workflows/backend.yml` runs pytest (`uv sync --locked`)
 - `SESSION_SECRET` — signs the locale session cookie
 - `VITE_DEV_SERVER_URL` — development only, e.g. `http://localhost:3036`
 - `PUBLIC_DIR` — optional, defaults to `<repo>/public`
+
+## Applying patches from Multica (ship-patch skill)
+
+When Mika delivers work as a `.patch` attached to a Multica issue (instead of a PR), apply it with the project skill in `.claude/skills/ship-patch/`. In Claude Code, from the repo root:
+
+```
+/ship-patch ~/Downloads/huid5-stage3-deploy.patch HUID-5 feature/fastapi-deploy
+```
+
+(the branch is optional; paste the issue comment that came with the patch when asked). The skill checks the working tree is clean and the patch applies to the latest `origin/main`, creates the branch, applies the patch, runs pytest / Vitest for the parts it touches, commits with your own Git identity, pushes, and opens the PR with `gh` in the PR #2 format (`.claude/skills/ship-patch/pr-template.md`). Without `gh` it prints the GitHub compare URL and the PR text to paste. Any failure before the commit leaves the repo as it was; `.claude/skills/ship-patch/scripts/ship-patch.sh abort` undoes an unpushed run. Paste the PR link back on the issue afterwards.
