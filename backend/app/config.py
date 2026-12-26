@@ -1,5 +1,6 @@
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -30,7 +31,15 @@ class Settings(BaseSettings):
 def async_database_url(url: str) -> str:
     for prefix in ("postgres://", "postgresql://"):
         if url.startswith(prefix):
-            return "postgresql+asyncpg://" + url[len(prefix) :]
+            url = "postgresql+asyncpg://" + url[len(prefix) :]
+            break
+    # libpq's `sslmode` (Fly Postgres URLs end in `?sslmode=disable`) is not an
+    # asyncpg connect() argument; asyncpg takes the same values as `ssl`.
+    parts = urlsplit(url)
+    query = parse_qsl(parts.query, keep_blank_values=True)
+    if any(key == "sslmode" for key, _ in query):
+        query = [("ssl" if key == "sslmode" else key, value) for key, value in query]
+        url = urlunsplit(parts._replace(query=urlencode(query)))
     return url
 
 

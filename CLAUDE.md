@@ -110,7 +110,7 @@ Deployment is via Fly.io (`fly.toml`, app `world-heritage-app`) using the multi-
 
 ## Environment Variables
 
-- `DATABASE_URL` (`postgres://`, `postgresql://` or `postgresql+asyncpg://`)
+- `DATABASE_URL` (`postgres://`, `postgresql://` or `postgresql+asyncpg://`; a libpq `sslmode=` query parameter, as in Fly Postgres URLs, is passed to asyncpg as `ssl=`)
 - `SESSION_SECRET` — signs the locale session cookie
 - `VITE_DEV_SERVER_URL` — development only, e.g. `http://localhost:3036`
 - `PUBLIC_DIR` — optional, defaults to `<repo>/public`
