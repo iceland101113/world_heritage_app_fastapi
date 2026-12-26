@@ -191,10 +191,11 @@ export default {
     },
     clearHeritageDataFilter() {
       if (this._transitioning) return;
-      // Region wins over country here, matching the original behaviour.
-      this.filterHeritages = this.region
-        ? filterByLocation(this.heritages, { region: this.region })
-        : filterByLocation(this.heritages, { country: this.country });
+      // Back to the dropdown filters (country within region), the same list the
+      // country / region watchers show. Changing the country while a popup is
+      // open removes that marker, which fires popupclose; using the region
+      // alone here would overwrite the country the user just picked.
+      this.filterHeritages = filterByLocation(this.heritages, { country: this.country, region: this.region });
       this.openRow = false;
     },
     // changeLanguage(newLocale) {

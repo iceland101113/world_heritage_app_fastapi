@@ -202,6 +202,34 @@ describe("Home", () => {
       expect(wrapper.vm.openRow).toBe(false);
     });
 
+    it("keeps the picked country when it changes while a row's popup is open", async () => {
+      // Picking a country swaps the markers; removing the open one fires popupclose.
+      map.removeLayer.mockImplementation((layer) => {
+        layers = layers.filter(l => l !== layer);
+        layer.handlers?.popupclose?.();
+      });
+      map.addLayer.mockImplementation((layer) => { layers.push(layer); });
+      await wrapper.setData({ region: { name: 'Asia' } });
+      wrapper.vm.zoomToLocation(reef);
+      layers.push(markers.at(-1));
+
+      await wrapper.setData({ country: { name: 'Japan' } });
+
+      expect(wrapper.vm.filterHeritages).toEqual([fuji]);
+      expect(wrapper.findComponent(LocationTable).props('location')).toEqual([fuji]);
+      expect(wrapper.vm.openRow).toBe(false);
+    });
+
+    it("restores the country within the region when the popup closes", async () => {
+      await wrapper.setData({ region: { name: 'Asia' } });
+      await wrapper.setData({ country: { name: 'Japan' } });
+      wrapper.vm.heritageDataFilter(fuji);
+
+      wrapper.vm.clearHeritageDataFilter();
+
+      expect(wrapper.vm.filterHeritages).toEqual([fuji]);
+    });
+
     it("zooms back out to the filtered list when the row is closed", async () => {
       await wrapper.setData({ country: { name: 'Japan' } });
       wrapper.vm.zoomToLocation(null);
