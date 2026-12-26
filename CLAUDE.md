@@ -46,6 +46,7 @@ cd backend && uv sync
 cd backend
 uv run alembic upgrade head                                          # new, empty database
 uv run alembic stamp head                                            # database created by Rails
+uv run python -m app.release                                         # what Fly's release_command runs: stamp baseline if needed + upgrade
 uv run python -m app.cli import-heritages ../world_heritages_list_v2.csv   # Import UNESCO heritage data
 ```
 
@@ -101,7 +102,11 @@ FastAPI generates OpenAPI at `/docs`. The user-facing API document page is the V
 
 ## CI/CD
 
-GitHub Actions: `.github/workflows/backend.yml` runs pytest (`uv sync --locked`) on changes under `backend/`; `ci.yml` still runs the Rails specs + Vitest coverage and is reworked in Stage 3. `cd.yml` is manual-only until the Stage 3 cutover. Deployment is via Fly.io using Docker.
+GitHub Actions:
+- `ci.yml` (push to main, PRs): pytest (`uv sync --locked`, Postgres service), Vitest coverage + `yarn build`, and a Docker image build.
+- `cd.yml`: after CI succeeds on a push to `main`, `flyctl deploy --remote-only`. Skipped while the `FLY_API_TOKEN` secret is not set; can also be run manually.
+
+Deployment is via Fly.io (`fly.toml`, app `world-heritage-app`) using the multi-stage `Dockerfile` (Node 20 `vite build` → `python:3.12-slim` + uv, `uvicorn` on :8080, one worker). The release command `python -m app.release` stamps the Alembic baseline on the Rails-created database the first time (only when `world_heritages` exists and `alembic_version` does not), then runs `alembic upgrade head`; it never touches `world_heritages` data. Roll back by `fly deploy` from the original Rails repo.
 
 ## Environment Variables
 

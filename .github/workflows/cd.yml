@@ -1,24 +1,31 @@
 name: CD
-# Automatic deploy is disabled until the Stage 3 cutover (HUID-5).
-# This repo hosts the FastAPI rewrite; deploying it now would replace the
-# live Rails app on world-heritage-app. To re-enable, restore the trigger:
-#   on:
-#     pull_request:
-#       branches:
-#         - main
-#       types: [closed]
-# and set the FLY_API_TOKEN secret in this repo.
+# Deploys main to Fly (world-heritage-app) after CI passes on main.
+# Needs the FLY_API_TOKEN secret in this repo; until it is set the deploy is
+# skipped, so merging does not switch production by itself.
 on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
 jobs:
   deploy:
     name: Deploy app
-    runs-on: ubuntu-latest
-    concurrency: deploy-group    # optional: ensure only one action runs at a time
+    if: github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-24.04
+    concurrency: deploy-group
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
     steps:
+      - name: Skip when FLY_API_TOKEN is not set
+        if: env.FLY_API_TOKEN == ''
+        run: echo "::notice::FLY_API_TOKEN is not set; skipping deploy."
       - uses: actions/checkout@v7
+        if: env.FLY_API_TOKEN != ''
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
       - uses: superfly/flyctl-actions/setup-flyctl@master
+        if: env.FLY_API_TOKEN != ''
       - run: flyctl deploy --remote-only
-        env:
-          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        if: env.FLY_API_TOKEN != ''

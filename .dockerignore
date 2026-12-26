@@ -1,43 +1,27 @@
-# See https://docs.docker.com/engine/reference/builder/#dockerignore-file for more about ignoring files.
-
-# Ignore git directory.
+# Only what the Dockerfile copies matters; keep the build context small.
 /.git/
-
-# Ignore bundler config.
-/.bundle
-
-# Ignore all environment files (except templates).
+/.github/
 /.env*
-!/.env*.erb
+**/.DS_Store
 
-# Ignore all default key files.
+/node_modules/
+/public/vite*
+/app/frontend/coverage/
+/coverage/
+
+/backend/.venv/
+/backend/.env
+**/__pycache__/
+**/.pytest_cache/
+**/.ruff_cache/
+
+/log/
+/tmp/
+/storage/
+/vendor/
+
+# Rails (not used by the Python image; removed after the cutover)
 /config/master.key
 /config/credentials/*.key
-
-# Ignore all logfiles and tempfiles.
-/log/*
-/tmp/*
-!/log/.keep
-!/tmp/.keep
-
-# Ignore pidfiles, but keep the directory.
-/tmp/pids/*
-!/tmp/pids/.keep
-
-# Ignore storage (uploaded files in development and any SQLite databases).
-/storage/*
-!/storage/.keep
-/tmp/storage/*
-!/tmp/storage/.keep
-
-# Ignore assets.
-/node_modules/
-/app/assets/builds/*
-!/app/assets/builds/.keep
-/public/assets
-
-# Vite Ruby
-/public/vite*
-# Vite uses dotenv and suggests to ignore local-only env files. See
-# https://vitejs.dev/guide/env-and-mode.html#env-files
-*.local
+/spec/
+/test/

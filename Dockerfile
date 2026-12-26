@@ -1,85 +1,46 @@
 # syntax = docker/dockerfile:1
 
-# Make sure RUBY_VERSION matches the Ruby version in .ruby-version and Gemfile
-ARG RUBY_VERSION=3.2.11
-FROM ruby:$RUBY_VERSION-slim as base
-
-LABEL fly_launch_runtime="rails"
-
-# Rails app lives here
-WORKDIR /rails
-
-# Set production environment
-ENV BUNDLE_DEPLOYMENT="1" \
-    BUNDLE_PATH="/usr/local/bundle" \
-    BUNDLE_WITHOUT="development:test" \
-    RAILS_ENV="production"
-
-# Update gems and bundler
-RUN gem update --system --no-document && \
-    gem install -N bundler
-
-
-# Throw-away build stage to reduce size of final image
-FROM base as build
-
-# Install packages needed to build gems and node modules
-RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y build-essential curl libpq-dev libyaml-dev node-gyp pkg-config python-is-python3
-
-# Install JavaScript dependencies
-ARG NODE_VERSION=20.3.0
-ARG YARN_VERSION=1.22.19
-ENV PATH=/usr/local/node/bin:$PATH
-RUN curl -sL https://github.com/nodenv/node-build/archive/master.tar.gz | tar xz -C /tmp/ && \
-    /tmp/node-build-master/bin/node-build "${NODE_VERSION}" /usr/local/node && \
-    npm install -g yarn@$YARN_VERSION && \
-    rm -rf /tmp/node-build-master
-
-# Install application gems
-COPY --link Gemfile Gemfile.lock ./
-RUN bundle install && \
-    rm -rf ~/.bundle/ "${BUNDLE_PATH}"/ruby/*/cache "${BUNDLE_PATH}"/ruby/*/bundler/gems/*/.git
-
-# Install node modules
-COPY --link .yarnrc package.json package-lock.json yarn.lock ./
-COPY --link .yarn/releases/* .yarn/releases/
+# ---- Frontend: Vite build -> public/vite (+ .vite/manifest.json) ----
+FROM node:20-slim AS frontend
+WORKDIR /app
+COPY --link .yarnrc package.json yarn.lock ./
+COPY --link .yarn/releases/ .yarn/releases/
 RUN yarn install --frozen-lockfile
+COPY --link vite.config.ts postcss.config.js ./
+COPY --link app/frontend/ app/frontend/
+RUN yarn build
 
-# Copy application code
-COPY --link . .
+# ---- Python dependencies (uv) ----
+FROM python:3.12-slim AS python-deps
+COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 \
+    UV_LINK_MODE=copy \
+    UV_PYTHON_DOWNLOADS=never
+WORKDIR /app/backend
+COPY --link backend/pyproject.toml backend/uv.lock ./
+RUN uv sync --locked --no-dev --no-install-project
 
-# Precompiling assets for production without requiring secret RAILS_MASTER_KEY
-RUN SECRET_KEY_BASE=DUMMY ./bin/rails assets:precompile
+# ---- Runtime ----
+FROM python:3.12-slim
+LABEL fly_launch_runtime="python"
 
-
-# Final stage for app image
-FROM base
-
-# Install packages needed for deployment
-RUN apt-get update -qq && \
-    apt-get install --no-install-recommends -y curl imagemagick postgresql-client && \
-    rm -rf /var/lib/apt/lists /var/cache/apt/archives
-
-# Copy built artifacts: gems, application
-COPY --from=build /usr/local/bundle /usr/local/bundle
-COPY --from=build /rails /rails
-
-# Run and own only the runtime files as a non-root user for security
 ARG UID=1000 \
     GID=1000
-RUN groupadd -f -g $GID rails && \
-    useradd -u $UID -g $GID rails --create-home --shell /bin/bash && \
-    chown -R rails:rails db log tmp
-USER rails:rails
+RUN groupadd -g $GID app && useradd -u $UID -g $GID --create-home --shell /bin/bash app
 
-# Deployment options
-ENV RAILS_LOG_TO_STDOUT="1" \
-    RAILS_SERVE_STATIC_FILES="true"
+WORKDIR /app/backend
+COPY --from=python-deps /app/backend/.venv /app/backend/.venv
+COPY --link backend/ /app/backend/
+COPY --link public/ /app/public/
+COPY --from=frontend /app/public/vite /app/public/vite
+# For `python -m app.cli import-heritages ../world_heritages_list_v2.csv` (manual only).
+COPY --link world_heritages_list_v2.csv /app/
 
-# Entrypoint sets up the container.
-ENTRYPOINT ["/rails/bin/docker-entrypoint"]
+ENV PATH="/app/backend/.venv/bin:$PATH" \
+    PYTHONUNBUFFERED=1 \
+    PUBLIC_DIR=/app/public
 
-# Start the server by default, this can be overwritten at runtime
-EXPOSE 3000
-CMD ["./bin/rails", "server"]
+USER app:app
+EXPOSE 8080
+# One worker: the rate limiter and the /api/v1/world_heritages cache are in-process.
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8080"]

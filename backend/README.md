@@ -133,3 +133,30 @@ uv run python scripts/benchmark.py http://127.0.0.1:3000 --label rails
 uv run python scripts/benchmark.py http://127.0.0.1:8000 --label fastapi
 uv run python scripts/cold_start.py --port 8100 -- .venv/bin/uvicorn app.main:app --port 8100
 ```
+
+## Deploy (Fly.io)
+
+`Dockerfile` (repo root) builds the frontend with Node 20 (`yarn build`), installs
+the locked Python dependencies with uv, and runs
+`uvicorn app.main:app --host 0.0.0.0 --port 8080` (a single worker: the rate
+limiter and the index cache live in the process). `fly.toml` keeps the app name
+`world-heritage-app`.
+
+Each deploy runs `python -m app.release` as the release command:
+
+- `world_heritages` exists but `alembic_version` does not (the Rails-created
+  production database, first deploy): stamp the baseline `0001`, then upgrade.
+- Otherwise: `alembic upgrade head` (no-op when already at head; creates the
+  table on an empty database).
+
+It never reads or writes `world_heritages` rows. Running `alembic stamp head`
+by hand beforehand is also fine.
+
+Secrets: `DATABASE_URL` (already set for Rails; `postgres://` is converted to
+`postgresql+asyncpg://`) and `SESSION_SECRET`
+(`fly secrets set SESSION_SECRET=$(openssl rand -hex 32)`).
+`RAILS_MASTER_KEY` / `SECRET_KEY_BASE` stay so the Rails repo can still be
+deployed to roll back.
+
+`.github/workflows/cd.yml` deploys `main` after CI passes, once the
+`FLY_API_TOKEN` secret is set in this repo.
