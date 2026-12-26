@@ -82,6 +82,23 @@ repo_slug() {
   esac
 }
 
+# Percent-encode stdin for a URL query value (byte by byte, so UTF-8 is safe).
+urlencode() { perl -0777 -pe 's/([^A-Za-z0-9._~-])/sprintf("%%%02X", ord($1))/ge'; }
+
+# GitHub rejects very long URLs, so a long PR body cannot travel in the link.
+MAX_PR_URL=7500
+
+# Compare URL that opens GitHub's "new pull request" form with title and body
+# filled in. Fails when the link would be too long or cannot be encoded.
+prefilled_pr_url() {
+  local slug=$1 title body url
+  title=$(printf '%s' "$TITLE" | urlencode) || return 1
+  body=$(urlencode < "$BODY_FILE") || return 1
+  url="https://github.com/$slug/compare/$BASE...$BRANCH?expand=1&title=$title&body=$body"
+  [ "${#url}" -le "$MAX_PR_URL" ] || return 1
+  printf '%s' "$url"
+}
+
 check_clean() {
   local dirty
   dirty=$(git status --porcelain --untracked-files=normal)
@@ -131,7 +148,7 @@ check_identity() {
 
 report_gh() {
   if ! command -v gh >/dev/null 2>&1; then
-    warn "GitHub CLI (gh) is not installed: the PR will not be opened automatically. 'publish' will push the branch and print the GitHub URL plus the PR text to paste. (Install: brew install gh && gh auth login)"
+    warn "GitHub CLI (gh) is not installed: the PR will not be opened automatically. 'publish' will push the branch and print a GitHub link with the PR title and description filled in. (Install: brew install gh && gh auth login)"
   elif ! gh auth status >/dev/null 2>&1; then
     warn "gh is installed but not logged in: 'publish' will print the GitHub URL instead of opening the PR. (Run: gh auth login)"
   else
@@ -312,6 +329,14 @@ cmd_publish() {
     clear_state
     echo
     warn "gh is not available, so the PR was not opened automatically."
+    if [ -n "$slug" ] && url=$(prefilled_pr_url "$slug"); then
+      echo "Open this link (title and description are filled in) and click 'Create pull request':"
+      echo
+      echo "$url"
+      echo
+      echo "→ Then paste the link of the new PR back on the Multica issue."
+      return 0
+    fi
     if [ -n "$slug" ]; then
       echo "1. Open: https://github.com/$slug/compare/$BASE...$BRANCH?expand=1"
     else

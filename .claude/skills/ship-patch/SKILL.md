@@ -12,6 +12,17 @@ The fixed git steps are in `scripts/ship-patch.sh`; your job is to collect the
 inputs, read the patch, write the commit message and PR body, and stop on any
 error instead of working around it.
 
+Running this skill is the user's go-ahead to commit, push and open the PR: when
+everything is fine, run all the steps without asking for confirmation. Stop and
+ask only when:
+
+- a test suite fails or is not run although the patch touches its files;
+- the patch contains something the issue does not explain (unrelated files,
+  secrets, deleted data, CI or deploy changes nobody mentioned);
+- a required input is missing.
+
+Never merge the PR.
+
 Run everything from the repo root. Below, `$S` is short for
 `.claude/skills/ship-patch/scripts/ship-patch.sh`: always type that full path
 (not a shell variable) so the pre-approved permission matches.
@@ -26,8 +37,8 @@ From the arguments or by asking the user:
    words describing the change, in the style of the existing branches
    (`feature/fastapi-backend`, `feature/fastapi-pages-vite`, `feature/fastapi-deploy`).
    If the issue comment that delivered the patch names a branch, use that.
-4. **Notes** (optional but useful): ask the user to paste the issue comment that
-   came with the patch. Mika's comment usually has the suggested commit message,
+4. **Notes** (optional but useful): use the issue comment that came with the
+   patch if the user pasted it; do not stop to ask for it. Mika's comment usually has the suggested commit message,
    what was verified, and what still needs doing. Use it as the main source for
    the commit message and the PR body; use the diff to check and fill in details.
 
@@ -45,16 +56,17 @@ as it was (or `abort` restores it).
    index). Explain any failure in plain words. Typical fixes:
    - dirty tree → the user commits or stashes their own changes; never stash or discard them yourself;
    - patch does not apply → ask Mika on the issue for a patch rebased on the current `main`;
-   - no `gh` → fine, continue; `publish` will print the URL and PR text instead.
+   - no `gh` → fine, continue; `publish` will print a prefilled PR link instead.
 
 2. **Prepare**: `$S prepare --patch <patch> --branch <branch>`
    Runs `git checkout main && git pull --ff-only`, creates the branch and applies
    the patch (staged). If anything fails it rolls back to the original branch and
-   deletes the new one. Show the changed-file list it prints and **ask the user
-   to confirm** before continuing. If they say no: `$S abort`.
+   deletes the new one. Show the changed-file list it prints and continue.
 
 3. **Read the change**: `git diff --cached` (use `--stat` first for big patches).
    You need this to write accurate text; do not describe files you have not read.
+   If something is unexpected (see the list at the top), ask the user before
+   continuing. If they say no: `$S abort`.
 
 4. **Test**: `$S test`
    Picks the suites from the changed paths: `backend/` → `uv run pytest -q`
@@ -79,7 +91,7 @@ as it was (or `abort` restores it).
      real results from step 4 → optional notes → the line
      `Agent: Mika · Requested by: iceland101113 · Issue: <ISSUE>` → the Claude Code line.
      Remove all template comments and `<placeholders>`.
-   Show both drafts to the user and apply their edits before continuing.
+   Do not wait for approval of the drafts; the user can edit the PR on GitHub.
 
 6. **Commit**: `$S commit --message-file <drafts>/commit-message.txt`
    Uses the user's own `user.name` / `user.email`. Never pass `--author`, never
@@ -87,10 +99,12 @@ as it was (or `abort` restores it).
 
 7. **Publish**: `$S publish --title "<subject line>" --body-file <drafts>/pr-body.md`
    Pushes with `git push -u origin <branch>`, then `gh pr create`. Without a
-   usable `gh` it prints the compare URL, the title and the body to paste.
+   usable `gh` it prints a GitHub link that opens the new-PR form with the title and
+   body filled in (or, if the body is too long for a link, the compare URL plus the
+   text to paste).
    If the push fails, the commit is still safe locally; fix the cause and rerun `publish`.
 
-8. **Finish**: give the user the PR link (or the compare URL) and remind them
+8. **Finish**: give the user the PR link (or the full prefilled link, unshortened) and remind them
    to **paste the PR link back on the Multica issue** so Mika can follow CI.
 
 ## Other commands
