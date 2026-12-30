@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 World Heritage information sharing website: Python **FastAPI** backend (`backend/`) + Vue 3 frontend (Vite bundler). Features interactive maps, UNESCO heritage data, multilingual support (en/zh-TW/fr), and a rate-limited public REST API.
 
-The backend is being moved from Rails to FastAPI (HUID-2). FastAPI now serves the API **and** the pages. The Rails code (`app/controllers`, `app/models`, `app/views`, `config/`, `Gemfile*`, `spec/`) is still in the repo for comparison only and is deleted in Stage 3 (HUID-5). Production still runs the Rails version until then.
+The backend was rewritten from Rails to FastAPI (HUID-2) and production runs this version. FastAPI serves the API **and** the pages. There is no Ruby / Rails code in this repo; the original Rails app lives in https://github.com/iceland101113/world_heritage_app (kept for rollback). `app/` holds only the Vue frontend (`app/frontend`).
 
 - Live site: https://world-heritage-app.fly.dev/
 - Public API: https://world-heritage-app.fly.dev/public/api/v1/heritages
@@ -16,7 +16,7 @@ The backend is being moved from Rails to FastAPI (HUID-2). FastAPI now serves th
 
 - **Backend**: Python 3.12, FastAPI, SQLAlchemy 2 (async, asyncpg), Alembic, Jinja2, uv
 - **Frontend**: Vue 3.3.4, Vite 5, Pinia, Element Plus, Leaflet maps, Bootstrap 5
-- **Database**: PostgreSQL (existing `world_heritages` table, shared with the Rails version)
+- **Database**: PostgreSQL (existing `world_heritages` table, originally created by the Rails version)
 - **Package manager**: Yarn (frontend), uv (backend)
 - **Testing**: pytest (backend), Vitest (frontend)
 

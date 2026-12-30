@@ -11,7 +11,7 @@ class Base(DeclarativeBase):
 
 
 class WorldHeritage(Base):
-    """Maps the existing Rails table `world_heritages` (see db/schema.rb).
+    """Maps the existing Rails table `world_heritages` (db/schema.rb in the original Rails repo).
 
     Columns are declared in the table's physical order: the public API returns
     them in this order, exactly as Rails' `as_json` does.

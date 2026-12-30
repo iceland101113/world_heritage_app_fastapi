@@ -24,8 +24,8 @@ uv run alembic upgrade head   # new, empty database: creates world_heritages
 uv run alembic stamp head     # database already created by Rails: record the baseline only
 ```
 
-The baseline migration creates exactly the table in `db/schema.rb` (checked
-with `pg_dump -s`). Alembic keeps its state in `alembic_version`; Rails'
+The baseline migration creates exactly the table the Rails app created (its
+`db/schema.rb`, checked with `pg_dump -s`). Alembic keeps its state in `alembic_version`; Rails'
 `schema_migrations` is untouched, so the Rails app can still be deployed.
 
 ## Run
@@ -89,7 +89,8 @@ half-empty table. The running server picks up the new data on its next request.
 uv run pytest        # needs a local Postgres; uses DATABASE_URL or world_heritage_fastapi_test
 ```
 
-The suite ports `spec/requests/**` and `spec/tasks/import_word_heritages_spec.rb`.
+The suite ports the Rails app's `spec/requests/**` and `spec/tasks/import_word_heritages_spec.rb`
+(in the original Rails repo); the import fixture is `tests/fixtures/world_heritages_list_v2.csv`.
 
 ## Layout
 
