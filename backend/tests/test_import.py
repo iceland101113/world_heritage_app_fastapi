@@ -12,7 +12,7 @@ from app.importer import import_csv
 from app.models import WorldHeritage
 from tests.conftest import create_heritage
 
-FIXTURE = Path(__file__).resolve().parents[2] / "spec/fixtures/files/world_heritages_list_v2.csv"
+FIXTURE = Path(__file__).resolve().parent / "fixtures/world_heritages_list_v2.csv"
 
 
 async def run_import(tmp_path: Path) -> str:

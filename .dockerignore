@@ -17,11 +17,3 @@
 
 /log/
 /tmp/
-/storage/
-/vendor/
-
-# Rails (not used by the Python image; removed after the cutover)
-/config/master.key
-/config/credentials/*.key
-/spec/
-/test/

@@ -57,4 +57,4 @@ yarn test
 * Node 20.3.0
 * VueJS 3.3.4
 
-Backend details: [backend/README.md](backend/README.md). The Rails code still in this repo is kept only for comparison until the Stage 3 cutover.
+Backend details: [backend/README.md](backend/README.md). The original Rails version lives in [iceland101113/world_heritage_app](https://github.com/iceland101113/world_heritage_app).
