@@ -19,5 +19,7 @@
   "mixed": "Mixte",
   "hide_summary": "cliquer pour masquer",
   "show_summary": "cliquer pour afficher",
-  "search_placeholder": "Rechercher par numéro ou nom"
+  "search_placeholder": "Rechercher par numéro ou nom",
+  "no_photo": "Aucune photo disponible",
+  "photo": "Photo"
 }

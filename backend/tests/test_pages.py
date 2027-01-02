@@ -162,3 +162,14 @@ async def test_api_404_is_unchanged(client):
     response = await client.get("/api/v1/world_heritages/999")
     assert response.status_code == 404
     assert response.json() == {"error": "Not Found"}
+
+
+@pytest.mark.parametrize("path", ["/", "/api_docs/index"])
+@pytest.mark.parametrize(
+    ("locale", "source"), [("en", "Data source"), ("fr", "Source des données"), ("zh-TW", "資料來源")]
+)
+async def test_credits_unesco_and_the_licence(client, path, locale, source):
+    html = (await client.get(path, params={"locale": locale})).text
+    assert source in html
+    assert "https://data.unesco.org/explore/dataset/whc001/" in html
+    assert "https://creativecommons.org/licenses/by-sa/4.0/" in html

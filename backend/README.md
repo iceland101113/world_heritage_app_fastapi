@@ -21,8 +21,11 @@ Database schema:
 
 ```bash
 uv run alembic upgrade head   # new, empty database: creates world_heritages
-uv run alembic stamp head     # database already created by Rails: record the baseline only
+uv run python -m app.release  # database already created by Rails: record the baseline, then upgrade
 ```
+
+Do not `stamp head` a Rails-created database: that would skip the migrations after
+the baseline (`0002` adds `id_no` and `listed`).
 
 The baseline migration creates exactly the table the Rails app created (its
 `db/schema.rb`, checked with `pg_dump -s`). Alembic keeps its state in `alembic_version`; Rails'
@@ -57,7 +60,7 @@ at the dev server (`@vite/client` + the entrypoint source); otherwise it reads
 `public/vite/.vite/manifest.json` and emits the entry's CSS, script and
 `modulepreload` links. Everything else in `public/` (favicon, robots.txt, the
 built assets under `/vite/`) is served by `StaticFiles` for any path no route
-matches. Heritage photos come from S3, not from this app.
+matches. Heritage photos come from S3 or Wikimedia Commons, not from this app.
 
 OpenAPI docs: http://localhost:8000/docs
 
@@ -79,9 +82,58 @@ Replaces `bundle exec rake import_word_heritages:v2_run`:
 uv run python -m app.cli import-heritages ../world_heritages_list_v2.csv
 ```
 
+**For a new database only**: ids change, so never run it on production; use
+`update-heritages` below.
+
 Deletes all records and inserts one per row, printing `w <n> finished` or
 `w <n> failed for <error>`. Runs in one transaction, so the site never sees a
 half-empty table. The running server picks up the new data on its next request.
+
+## Update from UNESCO
+
+```bash
+uv run python -m app.cli update-heritages                       # dry run: lists every new and changed record
+uv run python -m app.cli update-heritages --apply --expect PLAN # write exactly the plan the dry run printed
+uv run python -m app.cli restore-heritages BACKUP               # undo
+```
+
+Updates `world_heritages` from the files in `data/unesco/`, in one transaction.
+Before writing it copies the table to `world_heritages_backup_<UTC time>`;
+`restore-heritages` puts that copy back (dropping later edits). Drop the backup table when it
+is no longer needed.
+
+- Records are matched by UNESCO's `id_no` (column added in migration `0002`, not
+  returned by the API). `unique_number` is this site's own number; `id_map.csv`
+  links the two for the records from the 2021 list. A record that cannot be matched stops
+  the update.
+- Existing records keep `id`, `unique_number`, coordinates, `justification_*` and, apart from
+  the revisions below, the Chinese name and description. Names and descriptions in English / French change only if the wording did.
+- New records get `unique_number` = 100000 + `id_no`; their photos are
+  listed in `photos.csv` (see below).
+- Sites UNESCO no longer lists get `listed` = false (also `0002`, not in the API):
+  `/heritages/{id}` still returns them, lists, the map and counts leave them out.
+- `revisions_zh.json` updates Chinese texts that no longer match a site's official name
+  or extent. Each entry holds the old and the new text and applies only if the old one is unchanged.
+- `secondary_dates` is the latest year a site was extended.
+
+To take in a newer list: `uv run python scripts/build_unesco_data.py`, add the
+new sites to `translations_zh.json` (and, if the dry run asks, `countries.json`
+or `positions.json`), review the dry run. Quirks of the dataset the script
+deals with: criterion (vi) is missing everywhere, and a serial site's
+coordinates are the average of its parts.
+
+The data is UNESCO's [whc001](https://data.unesco.org/explore/dataset/whc001/),
+CC BY-SA 4.0; the page footer credits it. The photos are not part of that licence.
+
+### Photos
+
+The map popup looks a heritage up in `app/frontend/data/photos.json` by `unique_number`.
+If it is there, the popup links the Wikimedia Commons thumbnail and credits the author and
+licence; otherwise it loads `<unique_number>.jpg` from S3, and says there is no photo if that fails.
+
+To add or change a Commons photo, edit `data/unesco/photos.csv`, run
+`uv run python scripts/build_photos.py` (it refuses files without a free licence) and
+rebuild the frontend.
 
 ## Tests
 
@@ -104,10 +156,13 @@ app/
   services/heritages.py queries + statistics (list, filter/paginate, count_by, summary)
   services/index_cache.py  per-locale cache for the map payload
   rails_compat.py       Ruby/Rails behaviour the API depends on (to_i, decimals, times)
-  importer.py, cli.py   CSV import
+  importer.py           CSV import (new database)
+  updater.py            update from data/unesco
+  cli.py                commands for both
   models.py, db.py, config.py, locale.py, ratelimit.py
-alembic/                baseline migration
-scripts/                compare_with_rails.py, benchmark.py, cold_start.py
+alembic/                migrations
+data/unesco/            reviewed UNESCO data and Chinese texts
+scripts/                build_unesco_data.py, compare_with_rails.py, benchmark.py, cold_start.py
 ```
 
 The service layer is HTTP-free so the planned MCP server (official MCP Python
@@ -150,8 +205,7 @@ Each deploy runs `python -m app.release` as the release command:
 - Otherwise: `alembic upgrade head` (no-op when already at head; creates the
   table on an empty database).
 
-It never reads or writes `world_heritages` rows. Running `alembic stamp head`
-by hand beforehand is also fine.
+It never reads or writes `world_heritages` rows.
 
 Secrets: `DATABASE_URL` (already set for Rails; `postgres://` is converted to
 `postgresql+asyncpg://`) and `SESSION_SECRET`

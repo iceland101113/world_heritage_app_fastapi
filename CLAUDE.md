@@ -45,9 +45,9 @@ cd backend && uv sync
 ```bash
 cd backend
 uv run alembic upgrade head                                          # new, empty database
-uv run alembic stamp head                                            # database created by Rails
-uv run python -m app.release                                         # what Fly's release_command runs: stamp baseline if needed + upgrade
-uv run python -m app.cli import-heritages ../world_heritages_list_v2.csv   # Import UNESCO heritage data
+uv run python -m app.release                                         # database created by Rails, and what Fly's release_command runs: stamp baseline if needed + upgrade
+uv run python -m app.cli import-heritages ../world_heritages_list_v2.csv   # new database only: DELETES all records, then imports the 2021 data
+uv run python -m app.cli update-heritages                            # dry run of updating to data/unesco (keeps ids); --apply writes
 ```
 
 ### Running Tests
@@ -76,6 +76,7 @@ yarn build           # Production Vite build -> public/vite (+ .vite/manifest.js
 - `routers/internal.py` — `/api/v1/world_heritages` (used by the Vue app; cached per locale, ETag/304)
 - `routers/public.py` — `/public/api/v1/heritages` (pagination `page`/`per_page`, filters `category`, `date_inscribed`, `states_name_en`, `region_en`)
 - `routers/pages.py` + `templates/` — the `/` (also `/home/index`) and `/api_docs/index` pages: navbar + `<div id="app" data-railsData='{"locale_params": ...}'>`
+- `updater.py` + `data/unesco/` — updates records from UNESCO's dataset, matched by `id_no` (not `unique_number`); Commons photo choices live there too (`photos.csv` -> `app/frontend/data/photos.json`); see `backend/README.md`
 - `vite.py` — emits `<script>`/`<link>` tags from the Vite manifest, or for the Vite dev server
 - `services/` — HTTP-free query and statistics layer (shared with the planned MCP server)
 - `locale.py` — `?locale=` remembered in the session cookie, default `en`

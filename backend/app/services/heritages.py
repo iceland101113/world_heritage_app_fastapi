@@ -26,7 +26,7 @@ MAX_PER_PAGE = 100
 
 
 def heritage_to_dict(heritage: WorldHeritage) -> dict[str, Any]:
-    """Every column, in table order (Rails' `as_json` of the record)."""
+    """The API's columns, in table order (Rails' `as_json` of the record)."""
     return {name: getattr(heritage, name) for name in COLUMN_NAMES}
 
 
@@ -57,19 +57,24 @@ async def list_for_map(session: AsyncSession, locale: str) -> dict[str, list[dic
 
     Selects only the columns the frontend needs. Row order, and the order and
     de-duplication of countries / regions, follow the Rails controller
-    (`WorldHeritage.all` without ORDER BY, then Ruby's `uniq`).
+    (`WorldHeritage.all`, then Ruby's `uniq`). Ordered by id, because without
+    ORDER BY Postgres moves every updated row to the end.
     """
     suffix = COLUMN_SUFFIX[locale]
     t = WorldHeritage.__table__.c
-    stmt = select(
-        t[f"name_{suffix}"],
-        t[f"short_description_{suffix}"],
-        t[f"states_name_{suffix}"],
-        t[f"region_{suffix}"],
-        t.longitude,
-        t.latitude,
-        t.unique_number,
-        t.category,
+    stmt = (
+        select(
+            t[f"name_{suffix}"],
+            t[f"short_description_{suffix}"],
+            t[f"states_name_{suffix}"],
+            t[f"region_{suffix}"],
+            t.longitude,
+            t.latitude,
+            t.unique_number,
+            t.category,
+        )
+        .where(t.listed)
+        .order_by(t.id)
     )
     rows = (await session.execute(stmt)).all()
 
@@ -140,6 +145,7 @@ def _per_page(raw: str | None) -> int:
 
 def _apply_filters(stmt: Select, filters: HeritageFilters) -> Select:
     c = WorldHeritage.__table__.c
+    stmt = stmt.where(c.listed)
     for name in ("category", "states_name_en", "region_en"):
         value = getattr(filters, name)
         if value is not None:
@@ -167,7 +173,7 @@ async def paginate(
 
     items: list[WorldHeritage] = []
     if offset <= INT8_MAX:
-        stmt = _apply_filters(select(WorldHeritage), filters).limit(limit).offset(offset)
+        stmt = _apply_filters(select(WorldHeritage), filters).order_by(WorldHeritage.id).limit(limit).offset(offset)
         items = list((await session.execute(stmt)).scalars())
 
     return Page(total_pages=math.ceil(total / limit), current_page=page_index + 1, items=items)
@@ -202,8 +208,7 @@ async def count_by(
     col = _dimension_column(dimension, locale)
     n = func.count().label("count")
     stmt = select(col.label("key"), n).group_by(col)
-    if filters is not None:
-        stmt = _apply_filters(stmt, filters)
+    stmt = _apply_filters(stmt, filters or HeritageFilters())
     stmt = stmt.order_by(col) if dimension == "date_inscribed" else stmt.order_by(n.desc(), col)
     return [{"key": key, "count": count} for key, count in (await session.execute(stmt)).all()]
 
@@ -217,7 +222,7 @@ async def summary(session: AsyncSession) -> dict[str, Any]:
                 func.count(),
                 func.count(c.states_name_en.distinct()),
                 func.count().filter(c.danger == 1),
-            )
+            ).where(c.listed)
         )
     ).one()
     return {

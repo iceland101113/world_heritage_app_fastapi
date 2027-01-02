@@ -20,5 +20,7 @@
   "mixed": "複合遺產",
   "hide_summary": "點擊收起",
   "show_summary": "點擊展開",
-  "search_placeholder": "以編號或名稱搜尋"
+  "search_placeholder": "以編號或名稱搜尋",
+  "no_photo": "尚無照片",
+  "photo": "照片"
 }

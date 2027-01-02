@@ -44,5 +44,10 @@
       </nav>
     </header>
     {% block body %}{% endblock %}
+    <footer class="text-center text-muted small p-3">
+      {{ footer.source }} <a href="{{ footer.dataset_url }}">{{ footer.dataset }}</a> (whc001),
+      {{ footer.license }} <a href="{{ footer.license_url }}" rel="license">CC BY-SA 4.0</a>.
+      {{ footer.changes }}
+    </footer>
   </body>
 </html>
