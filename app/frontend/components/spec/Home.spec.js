@@ -7,6 +7,11 @@ import Home from '../Home.vue';
 import LocationTable from '../home/LocationTable.vue';
 import VueMultiselect from 'vue-multiselect';
 
+vi.mock('../../data/photos.json', () => ({
+  default: {
+    2: { src: 'https://commons.test/fuji.jpg', page: 'https://commons.test/File:Fuji.jpg', author: 'Ansel', license: 'CC BY 4.0', license_url: 'https://cc.test/by/4.0' },
+  },
+}));
 vi.mock('axios', () => ({ default: { get: vi.fn() } }));
 
 // A fake Leaflet: records what Home asks the map to do.
@@ -315,12 +320,23 @@ describe("Home", () => {
       expect(content.querySelector('img').getAttribute('src')).toBe(FakeImage.last.src);
     });
 
-    it("says so when the photo fails to load", () => {
+    it("credits a Wikimedia Commons photo", () => {
+      wrapper.vm.zoomToLocation(fuji);
+      expect(FakeImage.last.src).toBe('https://commons.test/fuji.jpg');
+
+      FakeImage.last.onload();
+
+      const credit = markers.at(-1).popupContent.querySelector('small');
+      expect(credit.textContent).toBe('photo: Ansel, CC BY 4.0, Wikimedia Commons');
+      expect([...credit.querySelectorAll('a')].map(a => a.href)).toEqual(['https://cc.test/by/4.0', 'https://commons.test/File:Fuji.jpg']);
+    });
+
+    it("still shows the name when there is no photo", () => {
       const marker = openPopup();
 
       FakeImage.last.onerror();
 
-      expect(marker.boundContent.textContent).toBe('Failed to load image.');
+      expect([...marker.boundContent.children].map(p => p.textContent)).toEqual(['Versailles', 'no_photo']);
     });
 
     it("restores the country filter when the popup closes", async () => {

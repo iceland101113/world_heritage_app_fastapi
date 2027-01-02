@@ -15,6 +15,30 @@ from app.locale import current_locale
 
 router = APIRouter(include_in_schema=False)
 
+# Where the data comes from; CC BY-SA requires naming the source, the licence and that we changed it.
+DATASET_URL = "https://data.unesco.org/explore/dataset/whc001/"
+LICENSE_URL = "https://creativecommons.org/licenses/by-sa/4.0/"
+FOOTER_TEXT = {
+    "en": {
+        "source": "Data source:",
+        "dataset": "UNESCO World Heritage List",
+        "license": "licensed under",
+        "changes": "Adapted by this site, including the Traditional Chinese texts. Not endorsed by UNESCO.",
+    },
+    "fr": {
+        "source": "Source des données :",
+        "dataset": "Liste du patrimoine mondial de l’UNESCO",
+        "license": "sous licence",
+        "changes": "Adaptées par ce site, dont les textes en chinois traditionnel. Sans approbation de l’UNESCO.",
+    },
+    "zh-TW": {
+        "source": "資料來源：",
+        "dataset": "聯合國教科文組織《世界遺產名錄》",
+        "license": "授權條款",
+        "changes": "本站曾改作資料內容，包括繁體中文譯文；不代表 UNESCO 認可。",
+    },
+}
+
 # config/locales/*.yml in the Rails app (navbar only).
 NAVBAR_TEXT = {
     "en": {"home": "Home", "api_document": "API Document"},
@@ -34,6 +58,7 @@ def _render(request: Request, template: str, locale: str) -> HTMLResponse:
         {
             "vite": request.app.state.vite,
             "t": NAVBAR_TEXT[locale],
+            "footer": {**FOOTER_TEXT[locale], "dataset_url": DATASET_URL, "license_url": LICENSE_URL},
             "rails_data": json.dumps({"locale_params": locale}, separators=(",", ":")),
         },
     )

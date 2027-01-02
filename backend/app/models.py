@@ -1,7 +1,7 @@
 from datetime import datetime
 from decimal import Decimal
 
-from sqlalchemy import BigInteger, Integer, Numeric, String
+from sqlalchemy import BigInteger, Boolean, Integer, Numeric, String, true
 from sqlalchemy.dialects.postgresql import TIMESTAMP
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -45,6 +45,12 @@ class WorldHeritage(Base):
     states_name_zh: Mapped[str | None] = mapped_column(String)
     short_description_zh: Mapped[str | None] = mapped_column(String)
     region_zh: Mapped[str | None] = mapped_column(String)
+    # UNESCO's own number for the site (`unique_number` is not); used by app/updater.py.
+    id_no: Mapped[int | None] = mapped_column(Integer, unique=True)
+    # False once UNESCO drops the site: `/heritages/{id}` still works, lists and counts leave it out.
+    listed: Mapped[bool] = mapped_column(Boolean, server_default=true(), nullable=False)
 
 
-COLUMN_NAMES: tuple[str, ...] = tuple(c.name for c in WorldHeritage.__table__.columns)
+# The API returns the same columns as before these two were added.
+INTERNAL_COLUMNS = ("id_no", "listed")
+COLUMN_NAMES: tuple[str, ...] = tuple(c.name for c in WorldHeritage.__table__.columns if c.name not in INTERNAL_COLUMNS)

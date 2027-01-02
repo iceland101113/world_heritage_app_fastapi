@@ -52,6 +52,7 @@ import VueMultiselect from 'vue-multiselect'
 import LocationTable from './home/LocationTable.vue';
 import { mapState, mapActions } from 'pinia';
 import { useStore } from '../store/main';
+import photos from '../data/photos.json';
 import { filterByLocation, countriesInRegion, heritagesAt, categoryCounts, mapCenter } from '../utils/heritageFilters';
 
 let openStreetMap = {};
@@ -164,7 +165,9 @@ export default {
       popupContent.appendChild(loadingText);
 
       const img = new Image();
-      img.src = `https://myfistbucket20200429.s3.ap-northeast-1.amazonaws.com/world_heritages/${heritage.unique_number}.jpg`;
+      // Photos from Wikimedia Commons are credited; the others are on S3.
+      const photo = photos[heritage.unique_number];
+      img.src = photo ? photo.src : `https://myfistbucket20200429.s3.ap-northeast-1.amazonaws.com/world_heritages/${heritage.unique_number}.jpg`;
 
       img.onload = () => {
         // Replace loading text with the image once loaded
@@ -175,15 +178,43 @@ export default {
         descElement.textContent = heritage.name;
         popupContent.appendChild(descElement);
         popupContent.appendChild(imgElement);
+        if (photo) {
+          imgElement.style.cssText = 'display: block; max-width: 300px; max-height: 300px;';
+          popupContent.appendChild(this.photoCredit(photo));
+        }
 
         marker.setPopupContent(popupContent).openPopup();
       };
 
       img.onerror = () => {
-        // Handle error, e.g., show an error message
-        loadingText.textContent = "Failed to load image.";
+        // Newly added heritages have no photo yet: still say which one this is.
+        loadingText.textContent = this.$t('no_photo');
+        const nameElement = document.createElement('p');
+        nameElement.textContent = heritage.name;
+        popupContent.insertBefore(nameElement, loadingText);
+        popupContent.style.minWidth = '160px'; // no photo to give the popup its width
       };
       marker.bindPopup(popupContent, { maxWidth: "auto" }).openPopup();
+    },
+    // "Photo: <author>, <licence>, Wikimedia Commons", as the Commons licences require.
+    photoCredit(photo) {
+      const link = (text, href) => {
+        const a = document.createElement('a');
+        a.textContent = text;
+        a.href = href;
+        a.target = '_blank';
+        a.rel = 'noopener';
+        return a;
+      };
+      const credit = document.createElement('small');
+      credit.style.cssText = 'display: block; max-width: 300px;';
+      credit.append(
+        `${this.$t('photo')}: ${photo.author}, `,
+        photo.license_url ? link(photo.license, photo.license_url) : photo.license,
+        ', ',
+        link('Wikimedia Commons', photo.page),
+      );
+      return credit;
     },
     heritageDataFilter(item) {
       this.filterHeritages = heritagesAt(this.heritages, item);

@@ -1,0 +1,21 @@
+{
+  "aliases": {
+    "Gambia": "Gambia (the)",
+    "Netherlands (Kingdom of the)": "Netherlands",
+    "State of Palestine": "Palestine"
+  },
+  "translations": {
+    "Comoros": ["Comores", "葛摩"],
+    "Congo": ["Congo", "剛果"],
+    "Guinea": ["Guinée", "幾內亞"],
+    "Guinea-Bissau": ["Guinée-Bissau", "幾內亞比索"],
+    "Lesotho": ["Lesotho", "賴索托"],
+    "North Macedonia": ["Macédoine du Nord", "北馬其頓"],
+    "Republic of Moldova": ["République de Moldova", "摩爾多瓦共和國"],
+    "Rwanda": ["Rwanda", "盧安達"],
+    "Sao Tome and Principe": ["Sao Tomé-et-Principe", "聖多美普林西比"],
+    "Sierra Leone": ["Sierra Leone", "獅子山"],
+    "South Sudan": ["Soudan du Sud", "南蘇丹"],
+    "Zambia": ["Zambie", "尚比亞"]
+  }
+}
