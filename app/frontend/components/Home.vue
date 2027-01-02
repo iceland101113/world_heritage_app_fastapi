@@ -158,7 +158,10 @@ export default {
     },
     setMarkerPopupContent(marker, heritage) {
       const popupContent = document.createElement('div');
+      popupContent.style.width = '300px';
+      // Every photo gets the same 4:3 box; what does not fit is cropped evenly.
       const imgElement = document.createElement('img');
+      imgElement.style.cssText = 'display: block; width: 300px; height: 225px; object-fit: cover;';
 
       const loadingText = document.createElement('p');
       loadingText.textContent = "Loading image...";
@@ -179,7 +182,6 @@ export default {
         popupContent.appendChild(descElement);
         popupContent.appendChild(imgElement);
         if (photo) {
-          imgElement.style.cssText = 'display: block; max-width: 300px; max-height: 300px;';
           popupContent.appendChild(this.photoCredit(photo));
         }
 
@@ -192,9 +194,9 @@ export default {
         const nameElement = document.createElement('p');
         nameElement.textContent = heritage.name;
         popupContent.insertBefore(nameElement, loadingText);
-        popupContent.style.minWidth = '160px'; // no photo to give the popup its width
       };
-      marker.bindPopup(popupContent, { maxWidth: "auto" }).openPopup();
+      // The top padding keeps the popup clear of the summary panel above the map.
+      marker.bindPopup(popupContent, { maxWidth: "auto", autoPanPaddingTopLeft: [20, 50] }).openPopup();
     },
     // "Photo: <author>, <licence>, Wikimedia Commons", as the Commons licences require.
     photoCredit(photo) {
@@ -207,7 +209,7 @@ export default {
         return a;
       };
       const credit = document.createElement('small');
-      credit.style.cssText = 'display: block; max-width: 300px;';
+      credit.style.display = 'block';
       credit.append(
         `${this.$t('photo')}: ${photo.author}, `,
         photo.license_url ? link(photo.license, photo.license_url) : photo.license,
