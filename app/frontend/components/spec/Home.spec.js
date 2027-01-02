@@ -23,7 +23,7 @@ vi.mock('leaflet', () => {
     constructor(latlng) { this.latlng = latlng; this.handlers = {}; }
     on(event, fn) { this.handlers[event] = fn; return this; }
     addTo() { return this; }
-    bindPopup(content) { this.boundContent = content; return this; }
+    bindPopup(content, options) { this.boundContent = content; this.popupOptions = options; return this; }
     openPopup() { return this; }
     setPopupContent(content) { this.popupContent = content; return this; }
   }
@@ -318,6 +318,21 @@ describe("Home", () => {
       const content = marker.popupContent;
       expect(content.textContent).toBe('Versailles');
       expect(content.querySelector('img').getAttribute('src')).toBe(FakeImage.last.src);
+    });
+
+    it("shows every photo at the same size, whatever its source", () => {
+      const sizes = [versailles, fuji].map((heritage) => {
+        wrapper.vm.zoomToLocation(heritage);
+        FakeImage.last.onload();
+        const { width, height, objectFit } = markers.at(-1).popupContent.querySelector('img').style;
+        return [width, height, objectFit];
+      });
+
+      expect(sizes).toEqual([['300px', '225px', 'cover'], ['300px', '225px', 'cover']]);
+    });
+
+    it("keeps the popup away from the summary panel above the map", () => {
+      expect(openPopup().popupOptions.autoPanPaddingTopLeft).toEqual([20, 50]);
     });
 
     it("credits a Wikimedia Commons photo", () => {
